@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../widgets/stat_card.dart';
-import '../../widgets/teacher_shell.dart';
+import '../theme/app_theme.dart';
+import '../widgets/stat_card.dart';
+import '../widgets/teacher_shell.dart';
 
 class LaporanGuruScreen
     extends StatelessWidget {

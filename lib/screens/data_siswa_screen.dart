@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../data/mock_data.dart';
-import '../../models/student.dart';
-import '../../theme/app_theme.dart';
+import '../data/mock_data.dart';
+import '../models/student.dart';
+import '../theme/app_theme.dart';
 
 import 'detail_siswa_screen.dart';
 

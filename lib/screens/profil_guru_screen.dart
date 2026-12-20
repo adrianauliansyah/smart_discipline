@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:smart_discipline/screens/login_screen.dart';
 
-import '../../theme/app_theme.dart';
-import '../../widgets/teacher_shell.dart';
+import '../theme/app_theme.dart';
+import '../widgets/teacher_shell.dart';
 
 class ProfilGuruScreen
     extends StatelessWidget {
