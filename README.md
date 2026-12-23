@@ -1,176 +1,135 @@
 # Smart Discipline
 
-**Aplikasi Mobile Monitoring Pelanggaran dan Kedisiplinan Siswa Berbasis Android**
+**Student Discipline Monitoring System**
+
+Aplikasi Android untuk membantu sekolah memantau kedisiplinan siswa, mengelola absensi dan pelanggaran, serta menyampaikan informasi kepada orang tua. Dikembangkan menggunakan Flutter dan Firebase sebagai proyek Ujian Akhir Semester (UAS).
+
+[![Download APK](https://img.shields.io/badge/Download_APK-v1.0.0-176451?style=for-the-badge&logo=android&logoColor=white)](https://github.com/adrianauliansyah/smart_discipline/releases/download/v1.0.0/Smart_Discipline_v1.0.apk)
+
+![Flutter](https://img.shields.io/badge/Flutter-Mobile-02569B?logo=flutter&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Backend-FFCA28?logo=firebase&logoColor=black)
+![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
+
+## Unduh aplikasi
+
+**[Download Smart Discipline v1.0.0 (.apk)](https://github.com/adrianauliansyah/smart_discipline/releases/download/v1.0.0/Smart_Discipline_v1.0.apk)**
+
+| Informasi | Keterangan |
+|---|---|
+| Versi | 1.0.0 |
+| Platform | Android |
+| Ukuran APK | 53,1 MiB (55.711.602 byte) |
+| Tanggal rilis | 23 Desember 2026 |
+| Build | Release dengan keystore khusus |
+
+[GitHub Releases](https://github.com/adrianauliansyah/smart_discipline/releases/tag/v1.0.0) · [Halaman download alternatif](https://adrianauliansyah.github.io/smart_discipline/)
+
+### Cara instalasi
+
+1. Buka link download APK menggunakan perangkat Android.
+2. Buka file `Smart_Discipline_v1.0.apk` yang telah diunduh.
+3. Jika diminta, izinkan instalasi dari sumber tersebut. Pastikan file berasal dari repository ini.
+4. Instal aplikasi dan buka Smart Discipline.
+5. Login menggunakan akun yang tersedia atau lakukan registrasi dan verifikasi email sesuai alur autentikasi.
+6. Akun baru memerlukan persetujuan admin sebelum mendapatkan akses sesuai perannya.
 
-## Deskripsi Aplikasi
+Aplikasi membutuhkan koneksi internet untuk autentikasi dan sinkronisasi data Firebase. Jika pernah memasang versi debug dengan sertifikat berbeda, hapus versi tersebut terlebih dahulu (data lokal dan sesi login dapat hilang).
 
-Smart Discipline merupakan prototype aplikasi mobile berbasis Flutter yang dirancang untuk membantu sekolah memantau kedisiplinan siswa secara lebih praktis dan terstruktur.
+## Fitur utama
 
-Aplikasi ini menyediakan beberapa tampilan pengguna, yaitu Guru, Siswa, dan Orang Tua. Melalui aplikasi ini, guru dapat melihat data siswa dan catatan pelanggaran, siswa dapat memantau riwayat kedisiplinannya, sedangkan orang tua dapat melihat perkembangan kedisiplinan anak.
+- Autentikasi dengan email/password dan Google Sign-In, verifikasi email, serta reset password.
+- Dashboard berdasarkan empat peran pengguna: admin, guru, siswa, dan orang tua.
+- Manajemen data pengguna, siswa, guru, orang tua, kelas, dan relasi sekolah.
+- Pencatatan absensi harian: Hadir, Sakit, Izin, dan Alfa.
+- Pencatatan dan penyelesaian pelanggaran serta perhitungan skor kedisiplinan otomatis.
+- Pencatatan prestasi mandiri siswa.
+- Statistik sekolah dan informasi absensi serta kedisiplinan.
+- Notifikasi orang tua secara real-time saat aplikasi digunakan.
+- Integrasi WhatsApp untuk pengiriman pesan secara manual oleh admin.
+- Monitoring aktivitas aplikasi berdasarkan perubahan data yang tersedia bagi admin.
 
-Project dikembangkan sebagai bagian dari tugas Ujian Tengah Semester (UTS) mata kuliah Mobile Programming.
+## Hak akses pengguna
 
-## Teknologi yang Digunakan
+| Peran | Fungsi utama |
+|---|---|
+| Admin | Mengelola akun dan data sekolah, memantau rekap, statistik, serta aktivitas aplikasi. |
+| Guru | Mencatat dan mengoreksi absensi serta pelanggaran siswa pada kelas yang menjadi tanggung jawabnya. |
+| Siswa | Melihat absensi, pelanggaran, dan skor sendiri serta mencatat prestasi pribadi. |
+| Orang tua | Memantau absensi, pelanggaran, prestasi, dan notifikasi anak yang terhubung dengan akunnya. |
 
-- Flutter sebagai framework pengembangan aplikasi
-- Dart sebagai bahasa pemrograman
-- Material Design untuk komponen antarmuka
-- Visual Studio Code sebagai editor kode
-- Android Studio dan Android Emulator untuk pengujian
-- Git dan GitHub untuk pengelolaan versi serta kolaborasi
+## Teknologi dan arsitektur
 
-## Fitur Aplikasi
+| Teknologi | Kegunaan |
+|---|---|
+| Flutter dan Dart | Antarmuka serta logika aplikasi Android |
+| Firebase Authentication | Registrasi, login, verifikasi, dan pengelolaan sesi |
+| Cloud Firestore | Penyimpanan dan sinkronisasi data |
+| Firebase Security Rules | Pembatasan akses berdasarkan autentikasi, status, peran, dan relasi pengguna |
+| Firebase Emulator Suite | Pengujian aturan keamanan secara terisolasi |
+| GitHub Releases | Distribusi APK |
+| GitHub Pages | Halaman alternatif unduhan APK |
 
-### 1. Login
+Alur sistem: **Pengguna → aplikasi Flutter → Firebase Authentication / Cloud Firestore → Security Rules**. Aplikasi menggunakan layanan Firebase untuk autentikasi dan penyimpanan data; Security Rules membatasi operasi Cloud Firestore.
 
-- Input email atau username dan password
-- Pemilihan peran Guru, Siswa, dan Orang Tua
-- Validasi kolom yang tidak boleh kosong
-- Navigasi menuju dashboard sesuai peran
+## Struktur proyek
 
-Pada tahap prototype, autentikasi pengguna belum terhubung ke database.
+```text
+smart_discipline/
+├── android/          # Konfigurasi Android dan signing
+├── lib/              # Source code Flutter
+│   ├── screens/      # Halaman dan dashboard
+│   ├── services/     # Autentikasi dan logika aplikasi
+│   └── main.dart     # Entry point
+├── test/             # Pengujian Flutter
+├── rules-test/       # Pengujian Firebase Security Rules
+├── docs/             # Halaman download GitHub Pages
+├── web/              # Konfigurasi platform web Flutter
+├── firestore.rules   # Aturan akses database
+├── firebase.json     # Konfigurasi Firebase
+└── pubspec.yaml      # Dependensi Flutter
+```
 
-### 2. Dashboard Guru
+## Hasil pengujian
 
-- Ringkasan statistik kedisiplinan
-- Melihat daftar data siswa
-- Pencarian siswa berdasarkan nama, NIS, atau kelas
-- Melihat detail identitas dan pelanggaran siswa
-- Formulir penambahan pelanggaran
-- Riwayat pelanggaran beserta pencarian dan filter kategori
-- Tampilan laporan kedisiplinan
-- Profil Guru dan Logout
+| Pengujian | Hasil |
+|---|---|
+| Flutter Test | 27/27 berhasil |
+| Firebase Security Rules Test | 133/133 berhasil |
+| Pengujian Android pada Infinix HOT 30 (Android 14) | 16/16 berhasil |
+| Release signing | Sertifikat release terverifikasi |
+| Pengujian APK release | Berhasil |
+| Unduhan APK melalui GitHub Releases | Berhasil |
 
-### 3. Dashboard Siswa
+Pengujian tersebut merupakan hasil pengembangan dan validasi versi 1.0.0. Notifikasi merupakan notifikasi dalam aplikasi, bukan layanan push di latar belakang. Prestasi dicatat mandiri oleh siswa dan tidak menambah skor kedisiplinan. Monitoring aktivitas menampilkan perubahan data yang tersedia, bukan audit log permanen atau pemantauan perangkat pribadi.
 
-- Informasi identitas siswa
-- Skor kedisiplinan
-- Jumlah pelanggaran dan total poin
-- Riwayat pelanggaran
-- Pencarian dan filter pelanggaran
-- Detail catatan pelanggaran
-- Profil Siswa dan Logout
+## Menjalankan source code
 
-### 4. Dashboard Orang Tua
+Prasyarat: Flutter SDK, Android SDK, Java yang kompatibel dengan konfigurasi Gradle, dan perangkat Android atau emulator.
 
-- Informasi identitas anak
-- Ringkasan skor kedisiplinan
-- Jumlah pelanggaran dan total poin
-- Riwayat pelanggaran anak
-- Pencarian dan filter kategori
-- Detail pelanggaran anak
-- Profil Orang Tua
-- Logout dengan konfirmasi
+```bash
+git clone https://github.com/adrianauliansyah/smart_discipline.git
+cd smart_discipline
+git checkout feature/firebase-integration
+flutter pub get
+flutter run
+```
 
-## Screenshot Aplikasi
+Untuk menjalankan pengujian Flutter:
 
-### Halaman Login
+```bash
+flutter test
+```
 
-![Halaman Login](docs/screenshots/login.png)
+Konfigurasi klien Firebase mengarah ke proyek aplikasi. Pengembang yang ingin menggunakan backend sendiri perlu mengonfigurasi Firebase miliknya, mengaktifkan metode autentikasi yang diperlukan, serta menerapkan aturan keamanan yang sesuai. Akses ke data sekolah tetap memerlukan akun yang sah dan persetujuan admin.
 
-### Dashboard Guru
+Build release bertanda tangan resmi membutuhkan keystore milik pengembang, alias `smartdiscipline`, dan environment variable `SMART_DISCIPLINE_KEYSTORE_PASSWORD`. Keystore dan password tidak disertakan dalam repository. Jangan menyimpan kredensial pribadi pada source code.
 
-![Dashboard Guru](docs/screenshots/dashboard_guru.png)
+## Ruang lingkup proyek
 
-### Dashboard Siswa
+Proyek UAS ini berfokus pada aplikasi Android. GitHub Pages digunakan hanya sebagai halaman distribusi APK, bukan sebagai aplikasi Smart Discipline berbasis web.
 
-![Dashboard Siswa](docs/screenshots/dashboard_siswa.png)
+## Pengembang
 
-### Dashboard Orang Tua
+**Adrianauliansyah** — proyek Ujian Akhir Semester.
 
-![Dashboard Orang Tua](docs/screenshots/dashboard_orang_tua.png)
-
-**Catatan:** Semua gambar harus disimpan pada folder `docs/screenshots/` dengan nama yang sesuai agar dapat ditampilkan di GitHub.
-
-## Struktur Folder
-
-- `lib/screens/` — halaman aplikasi seperti Login dan Dashboard Guru
-- `lib/screens/siswa/` — halaman khusus pengguna Siswa
-- `lib/screens/orang_tua/` — halaman khusus pengguna Orang Tua
-- `lib/models/` — model data
-- `lib/data/` — data contoh untuk prototype
-- `lib/widgets/` — komponen UI yang dapat digunakan kembali
-- `lib/theme/` — pengaturan warna dan tema aplikasi
-
-## Cara Menjalankan Project
-
-### Persyaratan
-
-Pastikan Flutter SDK, Android Studio, Android SDK, dan emulator Android telah tersedia.
-
-### Langkah Menjalankan
-
-**1. Clone repository**
-
-`git clone https://github.com/adrianauliansyah/smart_discipline.git`
-
-**2. Masuk ke direktori project**
-
-`cd smart_discipline`
-
-**3. Instal dependensi Flutter**
-
-`flutter pub get`
-
-**4. Periksa perangkat Android**
-
-`flutter devices`
-
-**5. Jalankan aplikasi**
-
-`flutter run`
-
-Jika terdapat beberapa perangkat, gunakan:
-
-`flutter run -d <ID_PERANGKAT_ANDROID>`
-
-ID perangkat mengikuti hasil `flutter devices`.
-
-**6. Periksa kode**
-
-`flutter analyze`
-
-## Status Pengembangan
-
-Aplikasi saat ini berada pada tahap prototype.
-
-Fitur tampilan, navigasi, pencarian, dan filter sudah dibuat, tetapi sebagian data masih menggunakan mock data atau data contoh.
-
-Formulir penambahan pelanggaran belum menyimpan data secara permanen. Sistem autentikasi, database, serta sinkronisasi informasi antarhalaman masih perlu dikembangkan.
-
-Menu Admin juga belum tersedia sebagai dashboard fungsional.
-
-## Rencana Pengembangan Menuju UAS
-
-- Integrasi database atau REST API
-- Penyimpanan dan pembaruan data pelanggaran
-- Autentikasi pengguna yang lebih aman
-- Sinkronisasi data Guru, Siswa, dan Orang Tua
-- Penyempurnaan validasi formulir
-- Pengujian kestabilan dan navigasi aplikasi
-
-## Tim Pengembang
-
-**Mahasiswa 1**
-
-Nama: [Nama Mahasiswa 1]
-
-NIM: [NIM Mahasiswa 1]
-
-Fokus modul: Dashboard Guru dan pengelolaan data siswa.
-
-**Mahasiswa 2**
-
-Nama: [Nama Mahasiswa 2]
-
-NIM: [NIM Mahasiswa 2]
-
-Fokus modul: Dashboard Siswa dan Dashboard Orang Tua.
-
-Pembagian di atas merupakan fokus modul presentasi. Kontribusi kode masing-masing dicantumkan sesuai pekerjaan sebenarnya pada `AI_DECLARATION.md`.
-
-## Transparansi Penggunaan AI
-
-Selama pengembangan, AI digunakan sebagai alat bantu pemrograman.
-
-Penjelasan mengenai alat yang digunakan, kontribusi AI, dan evaluasi kode tersedia pada berkas `AI_DECLARATION.md`.
+GitHub: [@adrianauliansyah](https://github.com/adrianauliansyah)
