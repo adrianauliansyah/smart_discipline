@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null
+        && request.auth.token.email_verified == true;
+    }
+    function owner(uid) {
+      return verified() && request.auth.uid == uid;
+    }
+    function admin() {
+      return verified()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isActive == true;
+    }
+    function schoolRole(role) {
+      return role in ['guru', 'siswa', 'orangtua'];
+    }
+    match /users/{uid} {
+      allow get: if owner(uid) || admin() || linkedStudent(uid) || teacherOfStudent(uid);
+      allow list: if admin();
+      // A verified user may only create their own inactive pending profile.
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasAll(['name', 'email', 'role', 'isActive', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'isActive', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'pending'
+        && request.resource.data.isActive == false
+        && request.resource.data.createdAt == request.time;
+      // Protect every admin profile, including the current admin.
+      // Only an active, verified admin may assign school roles or activate accounts.
+      allow update: if admin()
+        && request.auth.uid != uid
+        && resource.data.role in ['pending', 'guru', 'siswa', 'orangtua']
+        && schoolRole(request.resource.data.role)
+        && request.resource.data.isActive is bool
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['role', 'isActive', 'updatedBy', 'updatedAt'])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    // School master data: admin writes; scoped reads for attendance.
+    function validId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    function shortText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+    function auditFields(data) {
+      return data.updatedBy == request.auth.uid && data.updatedAt == request.time;
+    }
+    function roleAfter(uid, role) {
+      return validId(uid) && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == role;
+    }
+    function activeRole(uid, role) {
+      return validId(uid)
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == role
+        && get(/databases/$(database)/documents/users/$(uid)).data.isActive == true;
+    }
+    function classExists(id) {
+      return validId(id) && exists(/databases/$(database)/documents/classes/$(id));
+    }
+    function studentFields(d) {
+      return d.keys().hasOnly(['nis', 'classId', 'score', 'updatedBy', 'updatedAt'])
+        && shortText(d.nis, 40)
+        && (d.classId == '' || classExists(d.classId))
+        && d.score is int && d.score >= 0 && d.score <= 100
+        && auditFields(d);
+    }
+    match /students/{uid} {
+      allow get: if admin() || ownStudent(uid) || linkedStudent(uid) || teacherOfStudent(uid);
+      allow list: if admin() || canTeach(resource.data.classId);
+      allow create: if admin() && roleAfter(uid, 'siswa')
+        && studentFields(request.resource.data) && request.resource.data.score == 100;
+      allow update: if admin() && roleAfter(uid, 'siswa')
+        && studentFields(request.resource.data)
+        && request.resource.data.score == resource.data.score;
+      allow delete: if false;
+    }
+    match /teachers/{uid} {
+      allow read: if admin();
+      allow create, update: if admin() && roleAfter(uid, 'guru')
+        && request.resource.data.keys().hasOnly(['nip', 'subject', 'updatedBy', 'updatedAt'])
+        && shortText(request.resource.data.nip, 40)
+        && shortText(request.resource.data.subject, 120)
+        && auditFields(request.resource.data);
+      allow delete: if false;
+    }
+    match /parents/{uid} {
+      allow read: if admin();
+      allow create, update: if admin() && roleAfter(uid, 'orangtua')
+        && request.resource.data.keys().hasOnly(['phone', 'updatedBy', 'updatedAt'])
+        && shortText(request.resource.data.phone, 30) && auditFields(request.resource.data);
+      allow delete: if false;
+    }
+    match /classes/{classId} {
+      allow get: if admin() || canTeach(classId)
+        || (currentRole('siswa') && get(/databases/$(database)/documents/students/$(request.auth.uid)).data.classId == classId);
+      allow list: if admin() || (currentRole('guru') && resource.data.homeroomTeacherUid == request.auth.uid);
+      allow create, update: if admin() && validId(classId)
+        && request.resource.data.keys().hasOnly(['name', 'schoolYear', 'homeroomTeacherUid', 'updatedBy', 'updatedAt'])
+        && shortText(request.resource.data.name, 120) && request.resource.data.name.size() > 0
+        && request.resource.data.schoolYear is string && request.resource.data.schoolYear.matches('^[0-9]{4}/[0-9]{4}$')
+        && (request.resource.data.homeroomTeacherUid == '' || activeRole(request.resource.data.homeroomTeacherUid, 'guru'))
+        && auditFields(request.resource.data);
+      allow delete: if false;
+    }
+    match /student_parent_links/{linkId} {
+      allow read: if admin() || (currentRole('orangtua') && resource.data.parentUid == request.auth.uid);
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['studentUid', 'parentUid', 'relationship', 'updatedBy', 'updatedAt'])
+        && activeRole(request.resource.data.studentUid, 'siswa')
+        && activeRole(request.resource.data.parentUid, 'orangtua')
+        && linkId == request.resource.data.studentUid + '~' + request.resource.data.parentUid
+        && request.resource.data.relationship in ['ayah', 'ibu', 'wali']
+        && auditFields(request.resource.data);
+      allow update: if false;
+      allow delete: if admin();
+    }
+    match /class_teacher_links/{linkId} {
+      allow read: if admin() || (currentRole('guru') && resource.data.teacherUid == request.auth.uid);
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['classId', 'teacherUid', 'updatedBy', 'updatedAt'])
+        && classExists(request.resource.data.classId)
+        && activeRole(request.resource.data.teacherUid, 'guru')
+        && linkId == request.resource.data.classId + '~' + request.resource.data.teacherUid
+        && auditFields(request.resource.data);
+      allow update: if false;
+      allow delete: if admin();
+    }
+    // Attendance scope. Access is checked against the current account and links.
+    function currentRole(role) {
+      return verified() && activeRole(request.auth.uid, role);
+    }
+    function canTeach(classId) {
+      return currentRole('guru') && validId(classId)
+        && (get(/databases/$(database)/documents/classes/$(classId)).data.homeroomTeacherUid == request.auth.uid
+          || exists(/databases/$(database)/documents/class_teacher_links/$(classId + '~' + request.auth.uid)));
+    }
+    function ownStudent(uid) {
+      return currentRole('siswa') && request.auth.uid == uid;
+    }
+    function linkedStudent(uid) {
+      return currentRole('orangtua') && activeRole(uid, 'siswa')
+        && exists(/databases/$(database)/documents/student_parent_links/$(uid + '~' + request.auth.uid));
+    }
+    function teacherOfStudent(uid) {
+      return currentRole('guru') && activeRole(uid, 'siswa')
+        && canTeach(get(/databases/$(database)/documents/students/$(uid)).data.classId);
+    }
+    function attendanceRead(d) {
+      return admin() || ownStudent(d.studentUid) || linkedStudent(d.studentUid)
+        || canTeach(d.classId);
+    }
+    function attendanceValid(id, d) {
+      return d.keys().hasAll(['studentUid', 'classId', 'className', 'day', 'status', 'updatedBy', 'updatedAt'])
+        && d.keys().hasOnly(['studentUid', 'classId', 'className', 'day', 'status', 'updatedBy', 'updatedAt'])
+        && canTeach(d.classId) && activeRole(d.studentUid, 'siswa')
+        && get(/databases/$(database)/documents/students/$(d.studentUid)).data.classId == d.classId
+        && get(/databases/$(database)/documents/classes/$(d.classId)).data.name == d.className
+        && d.day is timestamp && d.day == d.day.date()
+        && d.day.year() >= 2000 && d.day <= (request.time + duration.value(7, 'h')).date()
+        && id == d.studentUid + '~' + string(d.day.year() * 10000 + d.day.month() * 100 + d.day.day())
+        && d.status in ['hadir', 'sakit', 'izin', 'alfa'] && auditFields(d);
+    }
+    match /attendance/{id} {
+      allow get, list: if attendanceRead(resource.data);
+      allow create: if attendanceValid(id, request.resource.data);
+      allow update: if attendanceValid(id, request.resource.data)
+        && request.resource.data.studentUid == resource.data.studentUid
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.day == resource.data.day;
+      allow delete: if false;
+    }
+    // Reports are authoritative; score is derived, never a writable counter.
+    function violationFields(d) {
+      return d.keys().hasAll(['studentUid','studentName','classId','className','day','category','description','points','status','createdBy','createdAt','updatedBy','updatedAt'])
+        && d.keys().hasOnly(['studentUid','studentName','classId','className','day','category','description','points','status','createdBy','createdAt','updatedBy','updatedAt'])
+        && shortText(d.studentName, 120) && d.studentName.size() > 0
+        && shortText(d.className, 120) && d.className.size() > 0
+        && d.category in ['bolos','terlambat','seragam','tata_tertib','lainnya']
+        && shortText(d.description, 500) && d.description.size() > 0
+        && d.points is int && d.points >= 1 && d.points <= 100
+        && d.status in ['proses','selesai','batal'] && auditFields(d);
+    }
+    match /violations/{id} {
+      // Each allowed query is scoped by its relevant field, or admin.
+      allow get, list: if admin();
+      allow get, list: if ownStudent(resource.data.studentUid) || linkedStudent(resource.data.studentUid);
+      allow get, list: if canTeach(resource.data.classId);
+      allow get, list: if teacherOfStudent(resource.data.studentUid);
+      allow create: if violationFields(request.resource.data)
+        && teacherOfStudent(request.resource.data.studentUid)
+        && get(/databases/$(database)/documents/students/$(request.resource.data.studentUid)).data.classId == request.resource.data.classId
+        && get(/databases/$(database)/documents/users/$(request.resource.data.studentUid)).data.name == request.resource.data.studentName
+        && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.name == request.resource.data.className
+        && request.resource.data.day is timestamp && request.resource.data.day == request.resource.data.day.date()
+        && request.resource.data.day.year() >= 2000 && request.resource.data.day <= (request.time + duration.value(7, 'h')).date()
+        && id == request.resource.data.studentUid + '~' + string(request.resource.data.day.year() * 10000 + request.resource.data.day.month() * 100 + request.resource.data.day.day()) + '~' + request.resource.data.category
+        && request.resource.data.status == 'proses'
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if teacherOfStudent(resource.data.studentUid)
+        && violationFields(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['description','points','status','updatedBy','updatedAt']);
+      allow delete: if false;
+    }
+    // Self-reported achievements: immutable, never affect discipline score.
+    match /achievements/{id} {
+      allow get, list: if admin() || ownStudent(resource.data.studentUid) || linkedStudent(resource.data.studentUid);
+      allow create: if ownStudent(request.resource.data.studentUid)
+        && request.resource.data.keys().hasAll(['studentUid','title','category','day','source','createdAt'])
+        && request.resource.data.keys().hasOnly(['studentUid','title','category','day','source','createdAt'])
+        && shortText(request.resource.data.title, 120)
+        && request.resource.data.title.matches('.*[^\\s].*')
+        && request.resource.data.category in ['akademik','olahraga','seni','organisasi','lainnya']
+        && request.resource.data.day is timestamp && request.resource.data.day == request.resource.data.day.date()
+        && request.resource.data.day.year() >= 2000 && request.resource.data.day <= (request.time + duration.value(7, 'h')).date()
+        && request.resource.data.source == 'mandiri'
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+    // Parent-only read cursors; source documents remain authoritative.
+    match /notification_reads/{parentUid}/children/{studentUid} {
+      function canReadCursor() {
+        return owner(parentUid) && linkedStudent(studentUid);
+      }
+      function validCursor() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['seenThrough', 'updatedAt'])
+          && d.keys().hasOnly(['seenThrough', 'updatedAt'])
+          && d.seenThrough is timestamp && d.seenThrough <= request.time
+          && d.seenThrough.year() >= 2000 && d.updatedAt == request.time;
+      }
+      allow get: if canReadCursor();
+      allow create: if canReadCursor() && validCursor();
+      allow update: if canReadCursor() && validCursor()
+        && request.resource.data.seenThrough >= resource.data.seenThrough;
+      allow list, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

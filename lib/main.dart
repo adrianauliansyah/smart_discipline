@@ -1,11 +1,20 @@
 
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'firebase_options.dart';
 import 'widgets/main.dart' as app;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  runApp(
-    const app.SmartDisciplineApp(),
+  final firebaseApp = await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  debugPrint(
+    'Firebase connected: ${firebaseApp.options.projectId}',
+  );
+
+  runApp(const app.SmartDisciplineApp());
 }

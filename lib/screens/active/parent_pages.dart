@@ -22,7 +22,7 @@ class ParentHomeScreen extends StatelessWidget {
     final records = childRecords;
     final totalPoints = records.fold<int>(
       0,
-      (sum, record) => sum + record.points,
+      (total, record) => total + record.points,
     );
 
     return SafeArea(
@@ -973,7 +973,7 @@ class _ParentHistoryScreenState
 
     final totalPoints = childRecords.fold<int>(
       0,
-      (sum, record) => sum + record.points,
+      (total, record) => total + record.points,
     );
 
     return SafeArea(

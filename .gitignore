@@ -46,3 +46,27 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Smart Discipline - Signing and Security
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+*service-account*.json
+*serviceAccount*.json
+
+# Local backups
+firestore.backup_*.rules
+*.bak
+
+# Firebase and Emulator logs
+firebase-debug*.log
+firestore-debug*.log
+ui-debug*.log
+rules-test/node_modules/
+rules-test/coverage/
+
+# Android build artifacts
+*.apk
+*.aab

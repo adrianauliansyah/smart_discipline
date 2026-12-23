@@ -1,0 +1,10 @@
+Smart Discipline - pengujian Security Rules lokal.
+Salin folder rules-test ke root project Flutter. Dari root:
+  Copy-Item firestore.rules rules-test/firestore.rules -Force
+  cd rules-test
+  npm install
+  npm run emulator
+Gunakan JDK sesuai persyaratan emulator. Jangan menjalankan firebase deploy.
+Project demo-smart-discipline, host 127.0.0.1 port 8085. Data fiktif dibuat ulang sebelum tiap tes.
+File firestore.rules diambil dari aturan lokal Anda, bukan mengganti rules produksi.
+Tes ini tidak menguji logout Flutter atau UI secara langsung.

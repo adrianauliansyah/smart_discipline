@@ -81,7 +81,7 @@ class StudentHomeScreen extends StatelessWidget {
 
     final totalPoints = studentViolations.fold<int>(
       0,
-      (sum, record) => sum + record.points,
+      (total, record) => total + record.points,
     );
 
     return SafeArea(
@@ -447,7 +447,7 @@ class _StudentHistoryScreenState
 
     final totalPoints = studentRecords.fold<int>(
       0,
-      (sum, record) => sum + record.points,
+      (total, record) => total + record.points,
     );
 
     return SafeArea(

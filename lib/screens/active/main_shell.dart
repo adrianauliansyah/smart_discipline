@@ -3,11 +3,13 @@ part of '../../widgets/main.dart';
 class MainShell extends StatefulWidget {
   final String role;
   final String username;
+  final bool authenticatedSession;
 
   const MainShell({
     super.key,
     required this.role,
     required this.username,
+    this.authenticatedSession = false,
   });
 
   @override
@@ -34,12 +36,19 @@ class _MainShellState extends State<MainShell> {
     switch (widget.role) {
       case 'Guru':
         pages = [
-          TeacherHomeScreen(username: widget.username),
-          TeacherStudentsScreen(),
-          TeacherViolationScreen(),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username)
+          else TeacherHomeScreen(username: widget.username),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username, editor: true)
+          else TeacherStudentsScreen(),
+          if (widget.authenticatedSession)
+            SchoolViolationPage(role: widget.role, username: widget.username)
+          else TeacherViolationScreen(),
           ProfileScreen(
             role: widget.role,
             username: widget.username,
+            authenticatedSession: widget.authenticatedSession,
           ),
         ];
 
@@ -69,32 +78,45 @@ class _MainShellState extends State<MainShell> {
 
       case 'Orang Tua':
         pages = [
-          ParentHomeScreen(username: widget.username),
-          ParentProgressScreen(),
-          ParentHistoryScreen(),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username)
+          else ParentHomeScreen(username: widget.username),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username, editor: true)
+          else ParentProgressScreen(),
+          if (widget.authenticatedSession)
+            SchoolViolationPage(role: widget.role, username: widget.username)
+          else ParentHistoryScreen(),
+          if (widget.authenticatedSession) const SchoolParentNotificationsPage(),
           ProfileScreen(
             role: widget.role,
             username: widget.username,
+            authenticatedSession: widget.authenticatedSession,
           ),
         ];
 
-        destinations = const [
-          NavigationDestination(
+        destinations = [
+          const NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home_rounded),
             label: 'Beranda',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.analytics_outlined),
             selectedIcon: Icon(Icons.analytics_rounded),
             label: 'Perkembangan',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.history),
             selectedIcon: Icon(Icons.history_rounded),
             label: 'Riwayat',
           ),
-          NavigationDestination(
+          if (widget.authenticatedSession) const NavigationDestination(
+            icon: Icon(Icons.notifications_none),
+            selectedIcon: Icon(Icons.notifications),
+            label: 'Notifikasi',
+          ),
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: 'Profil',
@@ -104,12 +126,19 @@ class _MainShellState extends State<MainShell> {
 
       case 'Siswa':
         pages = [
-          StudentHomeScreen(username: widget.username),
-          StudentHistoryScreen(),
-          StudentAchievementScreen(),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username)
+          else StudentHomeScreen(username: widget.username),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username, editor: true)
+          else StudentHistoryScreen(),
+          if (widget.authenticatedSession)
+            const SchoolAchievementPage()
+          else StudentAchievementScreen(),
           ProfileScreen(
             role: widget.role,
             username: widget.username,
+            authenticatedSession: widget.authenticatedSession,
           ),
         ];
 
@@ -139,13 +168,22 @@ class _MainShellState extends State<MainShell> {
 
       case 'Admin':
         pages = [
-          AdminHomeScreen(username: widget.username),
-          AdminUsersScreen(),
-          AdminStudentsScreen(),
-          AdminReportsScreen(),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username)
+          else
+            AdminHomeScreen(username: widget.username),
+          UserManagementPage(enabled: widget.authenticatedSession),
+          if (widget.authenticatedSession)
+            const SchoolDataPage()
+          else
+            AdminStudentsScreen(),
+          if (widget.authenticatedSession)
+            SchoolViolationPage(role: widget.role, username: widget.username)
+          else AdminReportsScreen(),
           ProfileScreen(
             role: widget.role,
             username: widget.username,
+            authenticatedSession: widget.authenticatedSession,
           ),
         ];
 
@@ -180,12 +218,19 @@ class _MainShellState extends State<MainShell> {
 
       default:
         pages = [
-          StudentHomeScreen(username: widget.username),
-          StudentHistoryScreen(),
-          StudentAchievementScreen(),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username)
+          else StudentHomeScreen(username: widget.username),
+          if (widget.authenticatedSession)
+            SchoolAttendancePage(role: widget.role, username: widget.username, editor: true)
+          else StudentHistoryScreen(),
+          if (widget.authenticatedSession)
+            const SchoolAchievementPage()
+          else StudentAchievementScreen(),
           ProfileScreen(
             role: widget.role,
             username: widget.username,
+            authenticatedSession: widget.authenticatedSession,
           ),
         ];
 

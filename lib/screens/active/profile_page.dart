@@ -3,11 +3,13 @@ part of '../../widgets/main.dart';
 class ProfileScreen extends StatelessWidget {
   final String role;
   final String username;
+  final bool authenticatedSession;
 
   const ProfileScreen({
     super.key,
     required this.role,
     required this.username,
+    this.authenticatedSession = false,
   });
 
   String get roleDescription {
@@ -88,9 +90,21 @@ class ProfileScreen extends StatelessWidget {
     );
 
     if (confirm != true || !context.mounted) return;
+    final navigator = Navigator.of(context);
+    if (authenticatedSession) {
+      try {
+        await DisciplineAuth.logout();
+      } catch (error) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(DisciplineAuth.message(error))),
+        );
+        return;
+      }
+    }
+    if (!navigator.mounted) return;
 
-    Navigator.pushAndRemoveUntil(
-      context,
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => const LoginScreen(),
       ),
@@ -200,10 +214,10 @@ class ProfileScreen extends StatelessWidget {
             subtitle: role,
           ),
 
-          const ProfileMenuItem(
+          ProfileMenuItem(
             icon: Icons.verified_user_outlined,
             title: 'Status Akun',
-            subtitle: 'Mode demonstrasi',
+            subtitle: authenticatedSession ? 'Akun Firebase' : 'Mode demonstrasi',
           ),
 
           const SizedBox(height: 25),

@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "714848656098",
+    "project_id": "smart-discipline-30eee",
+    "storage_bucket": "smart-discipline-30eee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:714848656098:android:42a2b954b3cc6de9bfdcbb",
+        "android_client_info": {
+          "package_name": "com.example.aplikasi_pertama"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "714848656098-ct2ohgbmj41j2kj8crvnkoo9g21q6nuj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.aplikasi_pertama",
+            "certificate_hash": "3c1c0b5034332b62d9cbd462e25370f465f9945a"
+          }
+        },
+        {
+          "client_id": "714848656098-mc690kjkdmjocg0f9e8ql25n42k2nsg4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.aplikasi_pertama",
+            "certificate_hash": "d5093a45d9d07f6b9267d0f8357b1d75c2ad1cc2"
+          }
+        },
+        {
+          "client_id": "714848656098-d9ggku6jiu5esf7rs66suqj6dpkvavce.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1x-rIrnFxMaJSfkc0__esHNMnE_1tv5E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "714848656098-d9ggku6jiu5esf7rs66suqj6dpkvavce.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

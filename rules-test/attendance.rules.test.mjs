@@ -1,0 +1,60 @@
+import { before, after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { doc, collection, query, where, getDocFromServer, getDocsFromServer, setDoc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+let env;
+const projectId = 'demo-smart-discipline';
+const client = (uid, verified = true) => env.authenticatedContext(uid, {email: `${uid}@example.com`, email_verified: verified}).firestore();
+const ref = (db, c, id) => doc(db, c, id);
+const q = (db,c,k,v) => query(collection(db,c),where(k,'==',v));
+const audit = uid => ({updatedBy:uid,updatedAt:serverTimestamp()});
+const date = Timestamp.fromDate(new Date('2026-01-05T00:00:00Z'));
+const id = 's1~20260105';
+const record = (uid='teacher', overrides={}) => ({studentUid:'s1',classId:'c1',className:'XI A',day:date,status:'hadir',...audit(uid),...overrides});
+const setRecord = (db, uid='teacher', overrides={}, recordId=id) => setDoc(ref(db,'attendance',recordId),record(uid,overrides));
+const seedRecord = async (student='s1', c='c1', name='XI A') => env.withSecurityRulesDisabled(async ctx => setRecord(ctx.firestore(),'teacher',{studentUid:student,classId:c,className:name},`${student}~20260105`));
+const asAdmin = () => client('admin');
+before(async () => {
+  assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8085','Only run against local emulator.');
+  env = await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8085,rules:readFileSync(new URL('./firestore.rules',import.meta.url),'utf8')}});
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db=ctx.firestore();
+    for(const [uid,role,isActive] of [['admin','admin',true],['teacher','guru',true],['subject','guru',true],['outside','guru',true],['inactive','guru',false],['s1','siswa',true],['s2','siswa',true],['s3','siswa',false],['p1','orangtua',true],['p2','orangtua',true],['p3','orangtua',false],['pending','pending',false]]) {
+      await setDoc(ref(db,'users',uid),{name:uid,email:`${uid}@example.com`,role,isActive});
+    }
+    for(const [classId,name,homeroomTeacherUid] of [['c1','XI A','teacher'],['c2','XI B','outside']]) await setDoc(ref(db,'classes',classId),{name,schoolYear:'2026/2027',homeroomTeacherUid,...audit('admin')});
+    for(const [uid,classId] of [['s1','c1'],['s2','c2'],['s3','c1']]) await setDoc(ref(db,'students',uid),{nis:uid,classId,score:100,...audit('admin')});
+    await setDoc(ref(db,'class_teacher_links','c1~subject'),{classId:'c1',teacherUid:'subject',...audit('admin')});
+    await setDoc(ref(db,'class_teacher_links','c1~inactive'),{classId:'c1',teacherUid:'inactive',...audit('admin')});
+    for(const parentUid of ['p1','p3']) await setDoc(ref(db,'student_parent_links',`s1~${parentUid}`),{studentUid:'s1',parentUid,relationship:'wali',...audit('admin')});
+  });
+});
+after(async()=>{if(env) await env.cleanup();});
+test('A01 ALLOW teacher discovers own homeroom and assigned links',async()=>{const db=client('teacher');assert.equal((await assertSucceeds(getDocsFromServer(q(db,'classes','homeroomTeacherUid','teacher')))).size,1);const sub=client('subject');assert.equal((await assertSucceeds(getDocsFromServer(q(sub,'class_teacher_links','teacherUid','subject')))).size,1);await assertSucceeds(getDocFromServer(ref(sub,'classes','c1')));});
+test('A02 ALLOW class-scoped roster and student identity',async()=>{const db=client('subject');const rows=await assertSucceeds(getDocsFromServer(q(db,'students','classId','c1')));assert.equal(rows.size,2);await assertSucceeds(getDocFromServer(ref(db,'users','s1')));await assertSucceeds(getDocFromServer(ref(db,'students','s1')));});
+test('A03 DENY broad roster and cross-class profile/identity',async()=>{const db=client('subject');await assertFails(getDocsFromServer(collection(db,'students')));await assertFails(getDocsFromServer(q(db,'students','classId','c2')));await assertFails(getDocFromServer(ref(db,'users','s2')));await assertFails(getDocFromServer(ref(db,'users','s3')));await assertFails(getDocFromServer(ref(db,'classes','c2')));});
+test('A04 ALLOW homeroom creates daily attendance',async()=>{await assertSucceeds(setRecord(client('teacher')));const data=(await getDocFromServer(ref(asAdmin(),'attendance',id))).data();assert.equal(data.status,'hadir');assert.equal(data.updatedBy,'teacher');});
+test('A05 ALLOW assigned subject teacher creates attendance',async()=>assertSucceeds(setRecord(client('subject'),'subject')));
+test('A06 ALLOW correction same day and no duplicate',async()=>{const db=client('teacher');await assertSucceeds(setRecord(db));for(const status of ['sakit','izin','alfa']) await assertSucceeds(setRecord(db,'teacher',{status}));const docs=await getDocsFromServer(collection(asAdmin(),'attendance'));assert.equal(docs.size,1);assert.equal(docs.docs[0].data().status,'alfa');assert.equal((await getDocFromServer(ref(asAdmin(),'students','s1'))).data().score,100);});
+test('A07 DENY alternate document ID and future or non-midnight date',async()=>{const db=client('teacher');await assertFails(setRecord(db,'teacher',{},'duplicate'));await assertFails(setRecord(db,'teacher',{day:Timestamp.fromDate(new Date('2099-01-01T00:00:00Z'))},'s1~20990101'));await assertFails(setRecord(db,'teacher',{day:Timestamp.fromDate(new Date('2026-01-05T01:00:00Z'))}));});
+test('A08 DENY invalid status, extra field and spoofed audit/class name',async()=>{const db=client('teacher');for(const data of [{status:'bolos'},{points:10},{updatedBy:'admin'},{className:'Fake'},{updatedAt:date}]) await assertFails(setRecord(db,'teacher',data));});
+test('A09 DENY unauthorized teacher and wrong class',async()=>{await assertFails(setRecord(client('outside'),'outside'));await assertFails(setRecord(client('teacher'),'teacher',{studentUid:'s2'},'s2~20260105'));await assertFails(setRecord(client('teacher'),'teacher',{classId:'c2',className:'XI B',studentUid:'s2'},'s2~20260105'));});
+test('A10 DENY inactive/unverified teacher and inactive student',async()=>{await assertFails(setRecord(client('inactive'),'inactive'));await assertFails(setRecord(client('teacher',false)));await assertFails(setRecord(client('teacher'),'teacher',{studentUid:'s3'},'s3~20260105'));});
+test('A11 DENY student, parent, admin, pending and anonymous writing attendance',async()=>{for(const uid of ['s1','p1','admin','pending']) await assertFails(setRecord(client(uid),uid));await assertFails(setRecord(env.unauthenticatedContext().firestore(),'teacher'));});
+test('A12 DENY deleting attendance or changing identity/date',async()=>{await seedRecord();const db=client('teacher');await assertFails(deleteDoc(ref(db,'attendance',id)));await assertFails(deleteDoc(ref(asAdmin(),'attendance',id)));await assertFails(updateDoc(ref(db,'attendance',id),{studentUid:'s2',...audit('teacher')}));await assertFails(updateDoc(ref(db,'attendance',id),{day:Timestamp.fromDate(new Date('2026-01-06T00:00:00Z')),...audit('teacher')}));});
+test('A13 ALLOW admin all attendance, teacher only class query',async()=>{await seedRecord();await seedRecord('s2','c2','XI B');assert.equal((await assertSucceeds(getDocsFromServer(collection(asAdmin(),'attendance')))).size,2);assert.equal((await assertSucceeds(getDocsFromServer(q(client('subject'),'attendance','classId','c1')))).size,1);});
+test('A14 DENY teacher broad or other class reads',async()=>{await seedRecord();await seedRecord('s2','c2','XI B');const db=client('subject');await assertFails(getDocsFromServer(collection(db,'attendance')));await assertFails(getDocsFromServer(q(db,'attendance','classId','c2')));await assertFails(getDocFromServer(ref(db,'attendance','s2~20260105')));});
+test('A15 ALLOW student own history, class and profile',async()=>{await seedRecord();const db=client('s1');assert.equal((await assertSucceeds(getDocsFromServer(q(db,'attendance','studentUid','s1')))).size,1);await assertSucceeds(getDocFromServer(ref(db,'students','s1')));await assertSucceeds(getDocFromServer(ref(db,'classes','c1')));});
+test('A16 DENY student broad and other student reads',async()=>{await seedRecord();await seedRecord('s2','c2','XI B');const db=client('s1');await assertFails(getDocsFromServer(collection(db,'attendance')));await assertFails(getDocsFromServer(q(db,'attendance','studentUid','s2')));await assertFails(getDocFromServer(ref(db,'attendance','s2~20260105')));});
+test('A17 ALLOW parent own links, linked identity, profile and history',async()=>{await seedRecord();const db=client('p1');assert.equal((await assertSucceeds(getDocsFromServer(q(db,'student_parent_links','parentUid','p1')))).size,1);await assertSucceeds(getDocFromServer(ref(db,'users','s1')));await assertSucceeds(getDocFromServer(ref(db,'students','s1')));assert.equal((await assertSucceeds(getDocsFromServer(q(db,'attendance','studentUid','s1')))).size,1);});
+test('A18 DENY unrelated, inactive and unverified parent access',async()=>{await seedRecord();for(const db of [client('p2'),client('p3'),client('p1',false)]) await assertFails(getDocsFromServer(q(db,'attendance','studentUid','s1')));await assertFails(getDocsFromServer(collection(client('p1'),'attendance')));await assertFails(getDocFromServer(ref(client('p1'),'users','s2')));});
+test('A19 DENY parent after unlink',async()=>{await seedRecord();const db=client('p1');await assertSucceeds(getDocFromServer(ref(db,'attendance',id)));await assertSucceeds(deleteDoc(ref(asAdmin(),'student_parent_links','s1~p1')));await assertFails(getDocsFromServer(q(db,'attendance','studentUid','s1')));await assertFails(getDocFromServer(ref(db,'users','s1')));});
+test('A20 DENY subject teacher after assignment removal',async()=>{await seedRecord();const db=client('subject');await assertSucceeds(getDocsFromServer(q(db,'attendance','classId','c1')));await assertSucceeds(deleteDoc(ref(asAdmin(),'class_teacher_links','c1~subject')));await assertFails(getDocsFromServer(q(db,'attendance','classId','c1')));await assertFails(setRecord(db,'subject'));});
+test('A21 DENY teacher after deactivation or role change',async()=>{await seedRecord();const db=client('teacher');await assertSucceeds(getDocFromServer(ref(db,'attendance',id)));await assertSucceeds(updateDoc(ref(asAdmin(),'users','teacher'),{isActive:false,...audit('admin')}));await assertFails(getDocFromServer(ref(db,'attendance',id)));await assertFails(setRecord(db));await assertSucceeds(updateDoc(ref(asAdmin(),'users','teacher'),{role:'siswa',isActive:true,...audit('admin')}));await assertFails(setRecord(db));});
+test('A22 DENY former class teacher writing transferred student',async()=>{await seedRecord();await assertSucceeds(updateDoc(ref(asAdmin(),'students','s1'),{classId:'c2',...audit('admin')}));await assertFails(setRecord(client('teacher')));await assertFails(setRecord(client('outside'),'outside',{classId:'c2',className:'XI B'}));});
+test('A23 DENY pending, anonymous, inactive student and unverified reads',async()=>{await seedRecord();await seedRecord('s3');for(const db of [client('pending'),env.unauthenticatedContext().firestore(),client('s1',false)]) await assertFails(getDocFromServer(ref(db,'attendance',id)));await assertFails(getDocFromServer(ref(client('s3'),'attendance','s3~20260105')));});
+test('A24 DENY nonadmin master writes and malformed violations and future achievements',async()=>{await assertFails(updateDoc(ref(client('teacher'),'students','s1'),{score:90,...audit('teacher')}));await assertFails(setDoc(ref(client('s1'),'achievements','x'),{title:'x'}));await assertFails(setDoc(ref(asAdmin(),'violations','x'),{points:10}));});
